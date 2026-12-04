@@ -1,0 +1,4 @@
+FROM alpine:3.22
+ARG TARGETARCH
+RUN apk add --no-cache curl ca-certificates && curl -fsSL https://dl.k8s.io/release/v1.35.0/bin/linux/${TARGETARCH}/kubectl -o /usr/local/bin/kubectl && curl -fsSL https://dl.k8s.io/release/v1.35.0/bin/linux/${TARGETARCH}/kubectl.sha256 -o /tmp/kubectl.sha256 && echo "$(cat /tmp/kubectl.sha256)  /usr/local/bin/kubectl" | sha256sum -c - && chmod +x /usr/local/bin/kubectl && rm /tmp/kubectl.sha256
+ENTRYPOINT ["kubectl"]

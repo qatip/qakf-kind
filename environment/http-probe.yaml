@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: qakf-tools
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: http-probe
+  namespace: qakf-tools
+spec:
+  containers:
+  - name: curl
+    image: curlimages/curl:8.12.1
+    command: ["sleep", "infinity"]

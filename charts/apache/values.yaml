@@ -1,0 +1,4 @@
+replicas: 2
+image: httpd:2.4
+service:
+  type: LoadBalancer

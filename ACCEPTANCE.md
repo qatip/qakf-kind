@@ -1,0 +1,11 @@
+# Instructor acceptance gates (not yet executed)
+- Clean Windows desktop: prerequisites, setup, three Ready nodes, DNS, probe pod, port 8080 and 8088 mappings, correct context. Verify all QA images start and their v1/v2 responses match original labs. Verify kvstore POST/read and emptyDir persistence.
+- Lab 1: Pod IP via helper; ReplicaSet behavior; rolling deployment; fixed NodePort 30080 responds on localhost:8080; cleanup.
+- Lab 2: selectors, rollback and both frontend namespaces; forward 8081/8082 and stop forwards.
+- Lab 3: ConfigMap mounted files, secrets and namespace-specific frontend config. Verify generated app manifests have original labels and expected data.
+- Lab 4: namespace DNS, backend v1/v2, Traefik NodePort 30081, 404 before routes and distinct dev/prod responses using Host headers. Check diagram differences (original images retained for conceptual reference).
+- Lab 5: DaemonSet worker placement, Jobs and CronJobs, local Helm chart install/upgrade (pending LoadBalancer to NodePort) and service forwarding.
+- Lab 6: RBAC forbidden then permitted logs; probe can reach backend before policy, cannot after; frontend still reaches backend, including same-namespace selector AND; verify Pod security outcomes.
+- Restore-LabState for each supported stage on clean cluster and after partial completion; test -ReplaceNamespaces only on disposable cluster.
+- Appendix A: validate git-sync image and environment variables, external fork workflow and content refresh. Appendix B: metrics server TLS exception training only; verify kubectl top. Dashboard replacement deferred; broken YAML intentionally invalid.
+- Pin all external chart versions and mutable image tags/digests after successful test. Check all sample commands and output in the original-derived Markdown. Release only after complete sequential and recovery tests. No PowerShell or Docker/Kubernetes execution was possible in authoring environment.

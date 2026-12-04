@@ -1,0 +1,10 @@
+public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1
+public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2
+public.ecr.aws/qa-wfl/qa-wfl/qakf/sfe:v1
+httpd:2.4
+nginx:1.28
+busybox:1.37
+alpine:3.22
+python:3.13
+abhirockzz/kvstore
+curlimages/curl:8.12.1

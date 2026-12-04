@@ -1,0 +1,5 @@
+apiVersion: v2
+name: apache
+version: 0.1.0
+type: application
+appVersion: "2.4"
