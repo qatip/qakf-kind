@@ -67,7 +67,7 @@ Provide outbound HTTPS (TCP 443) and DNS from Windows, WSL2, Docker builds and K
 | --- | --- |
 | **GitHub / release assets** | Course clone, metrics-server, chart dependencies; Appendix A fork (optional). |
 | **Docker Hub / auth / CDN** | KIND node image and general lab images. |
-| **public.ecr.aws** | Original QA frontend/backend images. |
+| **GitHub course repository** | Archived QA application images supplied with the lab files. |
 | **registry.k8s.io / dl.k8s.io** | Kubernetes add-ons, kubectl build and checksums. |
 | **traefik.github.io / chart sources** | Ingress chart and image; Alpine package mirrors for local build. Include registry.k8s.io git-sync for Appendix A. |
 | **Local TCP 8080, 8088** | Reserved for fixed NodePort mappings; bind loopback only. |

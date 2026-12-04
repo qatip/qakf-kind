@@ -4,14 +4,18 @@
 
 ## 4.1 Explore CoreDNS
 ![Lab 4.1 final result](../diagrams/lab_4_coredns.png)
-1. Create a `public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe` deployment in each of the `dev` and `prod` namespaces, using the `:v2` image in `dev` and the `:v1` image in `production`.
+1. Create a `qakf/sbe` deployment in each of the `dev` and `prod` namespaces, using the `:v2` image in `dev` and the `:v1` image in `production`.
 
 <details><summary>show commands</summary>
 <p>
 
 ```powershell
-kubectl create deploy backend --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1 -n production 
-kubectl create deploy backend --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2 -n development
+$d = kubectl create deploy backend --image=qakf/sbe:v1 -n production --dry-run=client -o json | ConvertFrom-Json
+$d.spec.template.spec.containers[0] | Add-Member -NotePropertyName imagePullPolicy -NotePropertyValue Never -Force
+$d | ConvertTo-Json -Depth 100 | kubectl apply -n production -f -
+$d = kubectl create deploy backend --image=qakf/sbe:v2 -n development --dry-run=client -o json | ConvertFrom-Json
+$d.spec.template.spec.containers[0] | Add-Member -NotePropertyName imagePullPolicy -NotePropertyValue Never -Force
+$d | ConvertTo-Json -Depth 100 | kubectl apply -n development -f -
 ```
 
 </p>

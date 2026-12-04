@@ -28,7 +28,8 @@ spec:
     spec: 
       containers: 
       - name: hello-world 
-        image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1
+        image: qakf/sbe:v1
+        imagePullPolicy: Never
 ```
 
 <details><summary>show command</summary>
@@ -269,7 +270,8 @@ spec:
 #--------------------------------
     spec:
       containers:
-      - image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2
+      - image: qakf/sbe:v2
+        imagePullPolicy: Never
         name: sbe
 ```
 </p>
@@ -311,13 +313,15 @@ kubectl get pods -l owner=glorfindel
 
 ### Task 3
 
-16. Create a deployment using `v1` of the *simple backend* image (`public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe`). Give it 5 replicas.
+16. Create a deployment using `v1` of the *simple backend* image (`qakf/sbe`). Give it 5 replicas.
 
 <details><summary>show command</summary>
 <p>
 
 ```powershell
-kubectl create deploy lab2backend --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1 --replicas=5
+$d = kubectl create deploy lab2backend --image=qakf/sbe:v1 --replicas=5 --dry-run=client -o json | ConvertFrom-Json
+$d.spec.template.spec.containers[0] | Add-Member -NotePropertyName imagePullPolicy -NotePropertyValue Never -Force
+$d | ConvertTo-Json -Depth 100 | kubectl apply -f -
 ```
 
 </p>
@@ -330,7 +334,7 @@ kubectl create deploy lab2backend --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:
 <p>
 
 ```powershell
-kubectl set image deployments/lab2backend  sbe=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2  && kubectl rollout pause deployments/lab2backend
+kubectl set image deployments/lab2backend  sbe=qakf/sbe:v2  && kubectl rollout pause deployments/lab2backend
 ```
 
 </p>
@@ -363,11 +367,11 @@ pod/lab2backend-7f8f47dd9c-ctp86   1/1     Running   1 (2m30s ago)   6h8m
 pod/lab2backend-6c559d5b46-9st7h   1/1     Running   1 (2m30s ago)   6h8m
 
 NAME                                     DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES
-replicaset.apps/lab2backend-7f8f47dd9c   4         4         4       2d21h   sbe          public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1
-replicaset.apps/lab2backend-6c559d5b46   3         3         3       2d21h   sbe          public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2
+replicaset.apps/lab2backend-7f8f47dd9c   4         4         4       2d21h   sbe          qakf/sbe:v1
+replicaset.apps/lab2backend-6c559d5b46   3         3         3       2d21h   sbe          qakf/sbe:v2
 
 NAME                          READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES
-deployment.apps/lab2backend   7/5     3            7           2d21h   sbe          public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2
+deployment.apps/lab2backend   7/5     3            7           2d21h   sbe          qakf/sbe:v2
 ```
 
 <br/>
@@ -418,20 +422,20 @@ kubectl create ns production
 </details>
 <br/>
 
-23. Now create a YAMLfest for a deployment of the `public.ecr.aws/qa-wfl/qa-wfl/qakf/sfe:v1` image. Name the deployment `lab2frontend`.
+23. Now create a YAMLfest for a deployment of the `qakf/sfe:v1` image. Name the deployment `lab2frontend`.
 
 <details><summary>show command</summary>
 <p>
 
 ```powershell
-kubectl create deployment lab2frontend --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sfe:v1  --dry-run=client -o yaml > lab2frontend.yaml
+kubectl create deployment lab2frontend --image=qakf/sfe:v1  --dry-run=client -o yaml > lab2frontend.yaml
 ```
 
 </p>
 </details>
 <br/>
 
-24. Edit the YAMLfest to add an env setting that picks up the pod's namespace from the pod's metadata. Our simple front-end (`sfe`) container image uses environment variables to collect some of the information it displays.
+24. Edit the YAMLfest to set `imagePullPolicy: Never` alongside the container image, and add an env setting that picks up the pod's namespace from the pod's metadata. Our simple front-end (`sfe`) container image uses environment variables to collect some of the information it displays.
 
 ```yaml
 apiVersion: apps/v1
@@ -451,7 +455,8 @@ spec:
         app: lab2frontend
     spec:
       containers:
-      - image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sfe:v1
+      - image: qakf/sfe:v1
+        imagePullPolicy: Never
         name: sfe
 # ------ Add these lines ------
         env:

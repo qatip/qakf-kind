@@ -7,17 +7,17 @@
 
 The intent of this walkthrough is to familiarise you with the standard method of getting apps into Kubernetes: `Deployments`. However, it is important to understand the relationship between `Pods`, `ReplicaSets` and `Deployments`.
 
-The container images we'll use for this lab are ones we'll keep using throughout the course. There are several different versions of our simple back-end image in AWS's public container registry.
+The container images we'll use for this lab are ones we'll keep using throughout the course. The application images are supplied with the course repository and preloaded into Kubernetes during Lab 0.
 
 ### Task 1 - Spin up a Pod
 
-1. Create a pod named `simple`, using the `public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1` image
+1. Create a pod named `simple`, using the `qakf/sbe:v1` image
 
 <details><summary>show command</summary>
 <p>
 
 ```powershell
-kubectl run simple --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1
+kubectl run simple --image=qakf/sbe:v1 --image-pull-policy=Never
 ```
 
 </p>
@@ -79,7 +79,7 @@ I am the backend service. I'm version 1!
 <p>
 
 ```powershell
-kubectl run hello --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1  --dry-run=client -o yaml > pod.yaml 
+kubectl run hello --image=qakf/sbe:v1 --image-pull-policy=Never  --dry-run=client -o yaml > pod.yaml
 ```
 
 </p>
@@ -100,7 +100,8 @@ metadata:
   name: hello 
 spec: 
   containers: 
-  - image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1 
+  - image: qakf/sbe:v1
+    imagePullPolicy: Never
     name: hello 
     resources: {} 
   dnsPolicy: ClusterFirst 
@@ -132,7 +133,8 @@ spec:
     spec: 
       containers: 
       - name: hello-world 
-        image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1
+        image: qakf/sbe:v1
+        imagePullPolicy: Never
 ```
 
 Note the apiVersion is apps/v1. ReplicaSets aren’t part of the “core” API. We’re saying that we always want to have 3 pods running and the podspec from before is now nested in the ReplicaSet’s template stanza. 
@@ -214,7 +216,8 @@ Now let’s try to update our replicaset to use v2 of the awesome application.
 10. Edit (or create a copy of) your rs.yaml file and change the image in the podspec to point to :v2 (it should be the very last line) 
 
 ```yaml
-        image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2 
+        image: qakf/sbe:v2
+        imagePullPolicy: Never
 ```
  
 
@@ -293,7 +296,7 @@ So that’s fine and it might be desirable behaviour but we might want a control
 <p>
 
 ```powershell
-kubectl create deploy hello --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1 --replicas=3 --dry-run=client -o yaml > dep.yaml
+kubectl create deploy hello --image=qakf/sbe:v1 --replicas=3 --dry-run=client -o yaml > dep.yaml
 ```
 
 </p>
@@ -301,6 +304,8 @@ kubectl create deploy hello --image=public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1 --r
 <br/>
 
 17. Take a look at the manifest file. It looks an awful lot like the ReplicaSet yaml, except it has a `kind` of Deployment and there’s a strategy stanza as well. More about that later. Honest! 
+
+Before applying the manifest, add `imagePullPolicy: Never` alongside the container image in the Pod template. This ensures that Kubernetes uses the application image preloaded during Lab 0.
 
 Apply the manifest: 
 
@@ -361,7 +366,8 @@ kubectl edit deploy hello
 <p>
 
 ```yaml
-        image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2 
+        image: qakf/sbe:v2
+        imagePullPolicy: Never
 ```
 
 </p>

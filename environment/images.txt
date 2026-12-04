@@ -1,6 +1,3 @@
-public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v1
-public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2
-public.ecr.aws/qa-wfl/qa-wfl/qakf/sfe:v1
 httpd:2.4
 nginx:1.28
 busybox:1.37

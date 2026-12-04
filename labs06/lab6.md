@@ -384,7 +384,8 @@ spec:
         runAsNonRoot: true
 # -----------------------------
       containers:
-      - image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sfe:v1
+      - image: qakf/sfe:v1
+        imagePullPolicy: Never
         name: sfe
         env:
         - name: COLOUR

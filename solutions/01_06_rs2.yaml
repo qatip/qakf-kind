@@ -16,4 +16,5 @@ spec:
     spec: 
       containers: 
       - name: hello-world 
-        image: public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:v2
+        image: qakf/sbe:v2
+        imagePullPolicy: Never

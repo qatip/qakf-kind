@@ -18,7 +18,11 @@ foreach ($ns in @('production','development')) {
     if ($LASTEXITCODE -ne 0) { throw 'Secret restore failed' }
     if ($Lab -eq '4') { continue }
     $version = if ($ns -eq 'production') {'v1'} else {'v2'}
-    kubectl --context kind-qakf -n $ns create deployment backend --image="public.ecr.aws/qa-wfl/qa-wfl/qakf/sbe:$version" --dry-run=client -o yaml | kubectl --context kind-qakf apply -f -
+    $deploymentJson = & kubectl --context kind-qakf -n $ns create deployment backend --image="qakf/sbe:$version" --dry-run=client -o json
+    if ($LASTEXITCODE -ne 0) { throw 'Backend manifest generation failed' }
+    $deployment = $deploymentJson | ConvertFrom-Json
+    $deployment.spec.template.spec.containers[0] | Add-Member -NotePropertyName imagePullPolicy -NotePropertyValue Never -Force
+    $deployment | ConvertTo-Json -Depth 100 | kubectl --context kind-qakf -n $ns apply -f -
     if ($LASTEXITCODE -ne 0) { throw 'Backend restore failed' }
     K apply -n $ns -f "$PSScriptRoot/../solutions/04_01_lab4frontend.yaml"
     foreach ($app in @('frontend','backend')) {
