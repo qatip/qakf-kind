@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: lab2backend
+  name: lab2backend
+spec:
+  replicas: 5
+  minReadySeconds: 30
+  selector:
+    matchLabels:
+      app: lab2backend
+  template:
+    metadata:
+      labels:
+        app: lab2backend
+    spec:
+      containers:
+      - image: qakf/sbe:v1
+        imagePullPolicy: Never
+        name: sbe

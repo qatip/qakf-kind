@@ -2,6 +2,6 @@ httpd:2.4
 nginx:1.28
 busybox:1.37
 alpine:3.22
-python:3.13
+python:3.13-alpine
 abhirockzz/kvstore
 curlimages/curl:8.12.1

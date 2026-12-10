@@ -24,7 +24,7 @@ foreach ($ns in @('production','development')) {
     $deployment.spec.template.spec.containers[0] | Add-Member -NotePropertyName imagePullPolicy -NotePropertyValue Never -Force
     $deployment | ConvertTo-Json -Depth 100 | kubectl --context kind-qakf -n $ns apply -f -
     if ($LASTEXITCODE -ne 0) { throw 'Backend restore failed' }
-    K apply -n $ns -f "$PSScriptRoot/../solutions/04_01_lab4frontend.yaml"
+    K apply -n $ns -f "$PSScriptRoot/../solutions/labs04/04_01_lab4frontend.yaml"
     foreach ($app in @('frontend','backend')) {
         kubectl --context kind-qakf -n $ns expose deployment $app --port=80 --target-port=8080 --dry-run=client -o yaml | kubectl --context kind-qakf apply -f -
         if ($LASTEXITCODE -ne 0) { throw 'Service restore failed' }
@@ -33,9 +33,9 @@ foreach ($ns in @('production','development')) {
 }
 if ($Lab -in @('5','6','AllDone')) {
     & "$PSScriptRoot/../environment/Install-Ingress.ps1"
-    K apply -f "$PSScriptRoot/../solutions/04_03_dev_ingress.yaml"
-    K apply -f "$PSScriptRoot/../solutions/04_03_prod_ingress.yaml"
+    K apply -f "$PSScriptRoot/../solutions/labs04/04_03_dev_ingress.yaml"
+    K apply -f "$PSScriptRoot/../solutions/labs04/04_03_prod_ingress.yaml"
 }
-if ($Lab -eq '6') { K delete job randoms --ignore-not-found; Write-Host 'Now create the randoms Job in Lab 6 task 1 from solutions/06_01_job.yaml.' }
+if ($Lab -eq '6') { K delete job randoms --ignore-not-found; Write-Host 'Now create the randoms Job in Lab 6 task 1 from solutions/labs06/06_01_job.yaml.' }
 if ($Lab -eq 'AllDone') { & "$PSScriptRoot/../environment/Install-Metrics.ps1" }
 Write-Host 'Catch-up state ready. AllDone follows original starter intent (networking and metrics), not completion of every exercise.'

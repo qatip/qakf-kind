@@ -1,502 +1,697 @@
-# Lab 1 - Kubernetes Essentials
+# Lab 1 – Kubernetes Essentials
 
-> KIND edition: run from the repository root in PowerShell 7, after Lab 0. Run `kubectl config current-context` and ensure it is `kind-qakf`. Example IPs, pod names and output are illustrative. Use your own generated names. Keep manifests you create in the repository root. For internal HTTP requests use `Invoke-QakfHttp` (loaded in Lab 0); for host requests use `curl.exe`.
+## Our destination – a working multi-tier application
 
+Imagine a user opening a web application in a browser. The part they see and interact with is the **frontend**. Behind it is a **backend**, which provides information or performs the work the frontend requests. These are two tiers of the same application, each of which can be deployed and updated independently.
 
-## 1.1 - Pods, ReplicaSets and Deployments
+By the end of this course, you will have deployed, connected and configured these two application tiers on Kubernetes, and explored how to operate and secure them. You will also see how the same application can run in separate development and production environments.
 
-The intent of this walkthrough is to familiarise you with the standard method of getting apps into Kubernetes: `Deployments`. However, it is important to understand the relationship between `Pods`, `ReplicaSets` and `Deployments`.
+The following is a simplified view of our destination. You do not need to understand every Kubernetes component yet.
 
-The container images we'll use for this lab are ones we'll keep using throughout the course. The application images are supplied with the course repository and preloaded into Kubernetes during Lab 0.
+```text
+User's browser
+      |
+      v
+Frontend (user interface)
+      |
+      v
+Backend (application logic)
+```
 
-### Task 1 - Spin up a Pod
+Our application images are already available in your training environment:
 
-1. Create a pod named `simple`, using the `qakf/sbe:v1` image
+| Image | Role in our application |
+|---|---|
+| `qakf/sbe:v1` | Simple backend, version 1 |
+| `qakf/sbe:v2` | Simple backend, version 2 |
+| `qakf/sfe:v1` | Simple frontend |
 
-<details><summary>show command</summary>
-<p>
+We will begin with the backend because it is a small, easy-to-test component. Later, the frontend will call the backend instead of us testing the backend directly.
+
+### Where are we on our journey?
+
+| Lab | What it contributes |
+|---|---|
+| 0 | Prepare your workspace. |
+| 1 (this lab) | Run the backend, maintain copies, update it and give it a stable access point. |
+| 2 | Organise workloads, control updates and separate development from production. |
+| 3 | Provide configuration, sensitive information and storage. |
+| 4 | Connect the frontend and backend and make the frontend accessible to users. |
+| 5 | Explore additional ways to deploy and operate workloads. |
+| 6 | Explore how to secure Kubernetes workloads and their communication. |
+
+We will use some temporary resources to learn individual concepts and remove them when finished. The skills and configuration files build towards our destination; not every practice resource will become part of the final application.
+
+## What you will learn
+
+- Run an application in a Pod.
+- Create and edit Kubernetes configuration files (manifests).
+- Use a ReplicaSet to maintain multiple copies of an application.
+- Use a Deployment to manage application updates.
+- Access an application through a Service.
+
+## Preparing your workspace
+
+In this lab you will read instructions, edit files and run commands. VS Code allows you to keep all three visible at the same time.
+
+Later, when you need to open a YAML file for the first time, right-click that file in Explorer and select **Open to the Side**. This keeps your lab instructions visible while you work on the file in a separate editor pane.
+
+Keep your PowerShell terminal open at the bottom of the window.
+
+To make more room, click the **Explorer (files) icon** at the top of the vertical toolbar on the far left of VS Code. This hides the Explorer pane when it is open and selected. Click the same icon again to restore it when you need to open or create a file.
+
+![Illustration of the VS Code workspace showing the Explorer icon, file editor, lab preview and PowerShell terminal](../diagrams/vscode-workspace.png)
+
+The illustration shows an example layout; your preview and file editor may be the other way round. You can drag the dividing lines between the panes to make them larger or smaller. Once both panes are open, click the file editor pane before opening another file normally from Explorer.
+
+Continue using the command execution method introduced in Lab 0. Auto Save should already be enabled. After editing a file, allow a moment for the changes to be saved before running the next command.
+
+**Keeping your workspace tidy:** When you have finished working with a file, click the **X** on its editor tab to close it. Closing a file does not delete it. Allow Auto Save to finish before closing an edited file. Keep the current lab preview and PowerShell terminal open. You can reopen any file from Explorer when needed.
+
+## Meet your Kubernetes cluster
+
+Kubernetes helps run and manage containerised applications. A container packages an application with the software it needs to run. A Kubernetes *cluster* is the environment that manages those applications.
+
+We communicate with Kubernetes using a command-line tool called `kubectl`. You will use it throughout the course. The tool sends requests to Kubernetes and displays the results in your terminal.
+
+Before asking Kubernetes to do anything, we should check that the tool is pointing at the correct cluster.
+
+Run the following command:
+
+```powershell
+kubectl config current-context
+```
+
+Expected response:
+
+```text
+kind-qakf
+```
+
+What did you just do? You asked kubectl to display its current *context*. A context is a named set of connection settings identifying which cluster and credentials to use, and optionally which namespace to work in.
+
+Your context has been configured for you. `kind-qakf` identifies the training environment.
+
+**Checkpoint:** If you see anything other than `kind-qakf`, or receive an error, stop and contact your instructor. Do not switch contexts yourself or continue with the lab.
+
+### Identify the machines that will run our application
+
+A Kubernetes cluster is made up of machines called *nodes*. Your training cluster has three nodes. One is the control plane node, which hosts the components that manage the cluster. The other two are worker nodes, where applications will normally run.
+
+Run the following command:
+
+```powershell
+kubectl get nodes
+```
+
+Notice that the command begins with `kubectl`, followed by `get` (ask for information), then `nodes` (the type of resource you want to see).
+
+You should see something similar to this:
+
+```text
+NAME                 STATUS   ROLES           AGE   VERSION
+qakf-control-plane   Ready    control-plane   10m   v1.35.0
+qakf-worker          Ready    <none>          10m   v1.35.0
+qakf-worker2         Ready    <none>          10m   v1.35.0
+```
+
+Read across each row. `NAME` identifies the node; `STATUS` tells you whether Kubernetes considers it Ready; `ROLES` identifies any displayed role label; `AGE` is how long the node object has existed; `VERSION` is its Kubernetes software version. `<none>` is normal for the workers here: they have no explicit role label displayed.
+
+Your ages will differ from this example. You do not need to reproduce the exact output.
+
+**Checkpoint:** All three nodes should be listed and each should show `Ready`. If not, stop and ask your instructor.
+
+### Where will our application run?
+
+A namespace is a named area within a cluster used to organise resources. For this lab we will work in the `default` namespace. We will explore separate environments in Lab 2.
+
+Run:
+
+```powershell
+kubectl get pods -n default
+```
+
+A Pod is the unit in which Kubernetes runs containers. On a fresh training environment, expect `No resources found in default namespace.` This is not an error: we have not deployed our backend yet. If you see unexpected workloads, ask your instructor before continuing.
+
+## 1.1 – Pods, ReplicaSets and Deployments
+
+### Task 1 – Run your first Pod
+
+A container image contains an application and the files it needs to run. A container is a running instance of an image. Kubernetes runs containers inside **Pods**, its smallest deployable units. Our first Pod will contain one container running a simple web application (the back-end service).
+
+The application images have already been prepared on your training cluster. You will use version 1, named `qakf/sbe:v1`.
+
+Run the following command:
 
 ```powershell
 kubectl run simple --image=qakf/sbe:v1 --image-pull-policy=Never
 ```
 
-</p>
-</details>
+Expected response:
 
-
-<br/>Example output:
-```
+```text
 pod/simple created
 ```
 
-2. Get the new pod's IP address 
+`simple` is the name we have chosen for the Pod. The image pull policy `Never` tells Kubernetes to use the image already available on the node instead of downloading it.
 
-<details><summary>show command</summary>
-<p>
+Run the following command:
 
 ```powershell
-kubectl get pods --output wide
-#or
-kubectl get pod simple --output=custom-columns=IP:.status.podIP --no-headers
+kubectl get pods -o wide
 ```
 
-</p>
-</details>
+Example output (some columns omitted):
 
-<br/>Example output:
-```
-NAME     READY   STATUS    RESTARTS   AGE     IP         ...
-simple   1/1     Running   0          3m59s   10.42.0.10 ...
-
-#or
-
-10.42.0.10
+```text
+NAME     READY   STATUS    RESTARTS   AGE   IP           NODE
+simple   1/1     Running   0          15s   10.244.1.3   qakf-worker
 ```
 
-3. **cURL** the pod's IP address at port 8080
+The IP address and node may differ on your cluster. The `-o wide` option displays additional information. Look for `READY` of `1/1` and `STATUS` of `Running`. If the Pod is still starting, repeat the command. If it does not become ready, ask your instructor.
 
-<details><summary>show command</summary>
-<p>
+#### Communicate with the application
+
+A running Pod is a good start, but it does not prove that the application responds to requests. Let's test our backend directly, in much the same way that our frontend will eventually request information from it.
+
+The backend listens on port 8080. Its Pod IP address is internal to Kubernetes. We have supplied a small PowerShell helper that sends requests from inside the cluster. Load it into your terminal now; this is a training convenience, not a Kubernetes command you need to memorise.
+
+Run the following command exactly as shown:
+
+```powershell
+. .\environment\Use-QAKF.ps1
+```
+
+There is a dot followed by a space at the start of the command, then another dot followed by a backslash. This PowerShell technique is called *dot-sourcing*. It loads the helper into the terminal you are currently using. You do not need to understand the script itself.
+
+The script also checks the training environment and sets its working Kubernetes namespace to `default`. Look for this confirmation message:
+
+```text
+QAKF HTTP helper loaded. Run kubectl config current-context before each lab.
+```
+
+To check that the helper is available, run:
+
+```powershell
+Get-Command Invoke-QakfHttp
+```
+
+You should see a result identifying `Invoke-QakfHttp` as a Function. We will use it in the next step.
+
+Keep this terminal open for subsequent labs. If you open a new terminal, run the same helper-loading command from the course root. If the helper reports an error, ask your instructor.
+
+We can now obtain the address of our backend.
+
+Run the following command:
 
 ```powershell
 $ip = kubectl get pod simple -o jsonpath='{.status.podIP}'
+```
+
+This extracts the Pod's IP address and stores it in a PowerShell variable named `$ip`. No output is expected. To display the stored value, run:
+
+```powershell
+$ip
+```
+
+Now send the HTTP request:
+
+```powershell
 Invoke-QakfHttp "http://${ip}:8080"
 ```
 
-</p>
-</details>
+Expected response (wording or punctuation may vary):
 
-<br/>Example output:
-```
+```text
 I am the backend service. I'm version 1!
 ```
 
-### Task 2 - Create a YAMLfest
+**Observe:** The response identifies the backend as version 1. This is the information our frontend will eventually display. Notice the difference between a Pod being Running and the application actually responding to a request.
 
-4. Let’s look at a PodSpec. Similar command to before, but we’re going to perform a `client`-side `dry-run` and output the result in YAML format to a file named pod.yaml. This is a convenient way to create a kubernetes manifest: 
+**Checkpoint:** You have created a Pod and communicated with the application running inside it. Keep the `simple` Pod for now. A single Pod is useful for testing, but what happens if it disappears? We will investigate that shortly.
 
-<details><summary>show command</summary>
-<p>
+### Task 2 – Create your first YAML manifest
+
+So far you have supplied instructions directly on the command line. Kubernetes also allows you to describe what you want in a configuration file called a **manifest**. We will use YAML, a text format that uses indentation to group related settings.
+
+Run the following command:
 
 ```powershell
-kubectl run hello --image=qakf/sbe:v1 --image-pull-policy=Never  --dry-run=client -o yaml > pod.yaml
+kubectl run hello --image=qakf/sbe:v1 --image-pull-policy=Never --dry-run=client -o yaml > pod.yaml
 ```
 
-</p>
-</details>
-<br/>
+`--dry-run=client` generates the configuration without creating a Pod. `-o yaml` selects the YAML format and `>` writes the output into a file called `pod.yaml` in your working folder. There may be no terminal output.
 
-5. Now examine the pod.yaml file. Note that there are a number of properties. Some of these are required and have been added by the api-server when we ran the pod,,some are optional. Note the API version, v1. Pods are part of the “core” kubernetes API. Pods have a “kind” of “Pod”. All k8s resources have a “kind”. Some metadata has also been added. The creationTimestamp is null because the pod was never actually created. A resources stanza has been added to the podspec (more on that much later on) and the pod has a status of null (again, because it was never created). The podspec section is the most important, because all of the controllers we’ll be looking at create and manage pods, somewhere in their manifest. 
+If Explorer is hidden, click the **Explorer (files) icon** to show it. Locate `pod.yaml` directly under the course root (`QAKF-KIND`), not inside `labs01`. Right-click `pod.yaml` in Explorer and select **Open to the Side**. You can now read the instructions and examine the file side by side.
 
-<br/>
+Your file should look similar to this:
 
 ```yaml
-apiVersion: v1 
-kind: Pod 
-metadata: 
-  creationTimestamp: null 
-  labels: 
-    run: hello 
-  name: hello 
-spec: 
-  containers: 
+apiVersion: v1
+kind: Pod
+metadata:
+  creationTimestamp: null
+  labels:
+    run: hello
+  name: hello
+spec:
+  containers:
   - image: qakf/sbe:v1
     imagePullPolicy: Never
-    name: hello 
-    resources: {} 
-  dnsPolicy: ClusterFirst 
-  restartPolicy: Always 
-status: {} 
+    name: hello
+    resources: {}
+  dnsPolicy: ClusterFirst
+  restartPolicy: Always
+status: {}
 ```
 
-### Task 3 - Create a ReplicaSet
+| Field | Meaning |
+|---|---|
+| `apiVersion` | Version of the Kubernetes API used for this resource. |
+| `kind` | Type of resource being described. |
+| `metadata` | Information identifying the resource, including its name and labels. |
+| `spec` | The desired configuration: what we want Kubernetes to run. |
+| `status` | Information about the current state of a resource. Here it is empty because nothing was created. |
 
-6. A Pod is fine, but we probably want to “guarantee” that we have at least one pod of our application running at all times. This is a job for a ReplicaSet! Create a file called rs.yaml and add the following content to it (there is no convenient shorthand for generating a ReplicaSet manifest): 
+A label is a key/value pair attached to a resource. You will see why labels matter in the next task. Notice that the container configuration is nested inside `spec`. YAML indentation matters: use spaces, not tabs.
 
-rs.yaml: 
+Run the following command to confirm that we have not created another Pod:
+
+```powershell
+kubectl get pods
+```
+
+Only `simple` should be listed. Keep `pod.yaml` for reference; we will not apply it. Click the **X** on its editor tab to close it.
+
+### Task 3 – Create a ReplicaSet
+
+Our frontend will eventually depend on the backend being available. One backend instance is a potential point of failure. Running several copies gives us alternatives if one instance disappears. A standalone Pod is not automatically replaced if it is deleted. A **ReplicaSet** maintains a specified number of matching Pods, called replicas. We will ask Kubernetes to maintain three copies of our application.
+
+#### Create a new file in VS Code
+
+1. If Explorer is hidden, click the **Explorer (files) icon** to show it. In Explorer, right-click the top-level course folder (`QAKF-KIND`), not the `labs01` folder.
+2. Select **New File**.
+3. Type `rs.yaml` and press Enter. An empty file opens in the editor. If it opens in the same pane as the lab preview, close its tab, then right-click `rs.yaml` in Explorer and select **Open to the Side**.
+4. Return to the lab preview and use the Copy button on the YAML box below. Click inside the empty `rs.yaml` editor and right-click and select **Paste**.
+
 ```yaml
-apiVersion: apps/v1 
-kind: ReplicaSet 
-metadata: 
-  name: hello 
-  labels: 
-    app: hello 
-spec: 
-  replicas: 3 
-  selector: 
-    matchLabels: 
-      app: hello 
-  template: 
-    metadata: 
-      labels: 
-        app: hello 
-    spec: 
-      containers: 
-      - name: hello-world 
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: hello
+  labels:
+    app: hello
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hello
+  template:
+    metadata:
+      labels:
+        app: hello
+    spec:
+      containers:
+      - name: hello-world
         image: qakf/sbe:v1
         imagePullPolicy: Never
 ```
 
-Note the apiVersion is apps/v1. ReplicaSets aren’t part of the “core” API. We’re saying that we always want to have 3 pods running and the podspec from before is now nested in the ReplicaSet’s template stanza. 
+Notice three important sections:
 
-7. Let’s create the ReplicaSet. Tell Kubernetes to `apply` this manifest to the cluster. 
+- `replicas: 3` specifies the desired number of Pods.
+- `selector` identifies Pods with the label `app: hello`.
+- `template` describes the Pods Kubernetes should create, including the same label and the container image.
 
-<details><summary>show command</summary>
-<p>
+Unlike a Pod, a ReplicaSet belongs to the `apps/v1` API group/version.
 
-```powershell
-kubectl create -f rs.yaml 
-```
-
-</p>
-</details>
-<br/>
-
-8. List your pods and replicasets ("rs" is the short name for replicaset) 
-
-<details><summary>show command</summary>
-<p>
+Return to the terminal and run:
 
 ```powershell
-kubectl get pod,rs 
+kubectl create -f rs.yaml
 ```
 
-</p>
-</details>
-<br/>
+Expected response:
 
-Example output:
-```
-NAME              READY   STATUS              RESTARTS   AGE 
-pod/hello-4r2w5   0/1     ContainerCreating   0          11s 
-pod/hello-m2hnb   1/1     Running             0          11s 
-pod/hello-vr7wl   1/1     Running             0          11s 
-
-NAME                    DESIRED   CURRENT   READY   AGE 
-replicaset.apps/hello   3         3         2       11s 
+```text
+replicaset.apps/hello created
 ```
 
-Note that your pods now have auto-generated names and in the example output above, the Desired is 3 but the Ready is 2 because one pod is still in a ContainerCreating state. Your output may show 0-3 Ready pods depending on how fast you type! 
-
-### Task 4 - Delete a Pod managed by a ReplicaSet
-
-9. Now delete a pod (you’ll need to use one of the auto-generated names. I’m using the first one in my list) and then immediately list your pods and ReplicaSets again: 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl delete pod hello-4r2w5 --wait=false && kubectl get pods,rs
+kubectl get pods,rs
 ```
 
-</p>
-</details>
-<br/>
+Example output after the Pods have started:
 
-We told kubectl not to wait for finalisers so hopefully we can see output similar to the following (again, it all depends on how fast you type!): 
+```text
+NAME              READY   STATUS    RESTARTS   AGE
+pod/simple        1/1     Running   0          4m
+pod/hello-4r2w5   1/1     Running   0          15s
+pod/hello-m2hnb   1/1     Running   0          15s
+pod/hello-vr7wl   1/1     Running   0          15s
 
-Example output:
+NAME                    DESIRED   CURRENT   READY   AGE
+replicaset.apps/hello   3         3         3       15s
+```
+
+`rs` is a shorthand for `replicaset`. The three new Pod names are generated automatically. `DESIRED` is how many replicas we requested, `CURRENT` is how many exist and `READY` is how many are ready to use. The original `simple` Pod is separate.
+
+**Checkpoint:** Repeat the command until the ReplicaSet shows three ready replicas. Ask your instructor if this does not happen.
+
+### Task 4 – Observe automatic Pod replacement
+
+Imagine one backend instance is lost while users are accessing our application. Will we need to create another Pod ourselves? Before deleting a Pod, note the three names and predict how many matching Pods will remain once Kubernetes has reacted.
+
+Run:
+
 ```powershell
-NAME              READY   STATUS              RESTARTS   AGE 
-pod/hello-6sxx7   0/1     ContainerCreating   0          2s 
-pod/hello-kmgdb   0/1     Terminating         0          61s 
-pod/hello-rdbls   1/1     Running             0          114s 
-pod/hello-vr7wl   1/1     Running             0          15m 
-
-NAME                    DESIRED   CURRENT   READY   AGE 
-replicaset.apps/hello   3         3         2       15m 
+kubectl get pods -l app=hello
 ```
 
-The ReplicaSet controller “noticed” almost immediately that we were down to 2 pods and told the api-server to run a new one. How does it know? The labels. In the spec there is a `matchLabels` stanza which is looking for a `label` of `app` with a value of `hello`. The podspec in the template specifies that each pod should be created with a label of app with a value of hello. The replicaset asks the api-server how many pods have that label and if the number is wrong, it tells the api-server to add or remove pods 
+`-l app=hello` filters the list to Pods with that label. Select one of the three names from your own output.
 
-### Task 5 - Update the ReplicaSet
+The next command contains a placeholder, `POD-NAME`. You need to replace this with the actual name of the Pod you selected.
 
-Now let’s try to update our replicaset to use v2 of the awesome application. 
+**Tip – Editing a command**
 
-10. Edit (or create a copy of) your rs.yaml file and change the image in the podspec to point to :v2 (it should be the very last line) 
+Copying and pasting the command into the terminal may cause it to run before you have changed `POD-NAME`. If this happens, you may see an error because Kubernetes cannot find a Pod with that name.
+
+1. If the command has already executed, press the **Up Arrow** key to recall it. If it has not executed, edit it directly.
+2. Use the **Left and Right Arrow** keys to move the cursor to `POD-NAME`.
+3. Delete `POD-NAME` and type the actual name of the Pod you want to delete.
+4. Press **Enter** to execute the corrected command.
+
+```powershell
+kubectl delete pod POD-NAME --wait=false
+```
+
+`--wait=false` returns control without waiting for the deletion to finish. Now run:
+
+```powershell
+kubectl get pods,rs
+```
+
+You may see a Pod terminating and a new one starting, or the replacement may already be running. Repeat the command until three ReplicaSet Pods are ready again. Compare their names with your earlier list.
+
+**What happened?** The ReplicaSet controller detected that the number of matching Pods was below the desired number and requested another Pod. This continuous comparison of desired and actual state is called reconciliation. The original standalone `simple` Pod is unaffected.
+
+### Task 5 – Update the ReplicaSet
+
+Suppose our developers release version 2 of the backend. We want to update the running application without manually replacing every instance. Let's see whether changing the ReplicaSet template is enough. Before applying the change, predict whether the three existing Pods will be replaced.
+
+Open `rs.yaml` from Explorer. Find the line `image: qakf/sbe:v1` and change only `v1` to `v2`. Leave the indentation and `imagePullPolicy: Never` unchanged.
+
+Run:
+
+```powershell
+kubectl apply -f rs.yaml
+```
+
+You should see a response indicating the ReplicaSet was configured. A warning about a missing last-applied configuration annotation may appear because we originally used `create`; this is expected for this exercise if the apply succeeds.
+
+Run:
+
+```powershell
+kubectl get pods -l app=hello -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+```
+
+The command displays each matching Pod's name and container image. Expect all three existing Pods to still use `qakf/sbe:v1`. Updating a ReplicaSet template does not automatically replace existing Pods.
+
+Repeat the deletion exercise in Task 4 using one of the current Pod names. Wait until three replicas are ready, then repeat the image-listing command above. You should now see two v1 Pods and one v2 Pod.
+
+#### Scale the ReplicaSet
+
+Scaling changes the desired number of replicas. Run:
+
+```powershell
+kubectl scale rs hello --replicas=0
+```
+
+Run:
+
+```powershell
+kubectl get pods -l app=hello
+```
+
+Repeat until no matching resources remain. Now run:
+
+```powershell
+kubectl scale rs hello --replicas=3
+```
+
+Run:
+
+```powershell
+kubectl get pods,rs
+```
+
+Wait until the three ReplicaSet Pods are ready, then check the images again:
+
+```powershell
+kubectl get pods -l app=hello -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+```
+
+All three should now use v2. Compare the image column with your earlier results. Scaling to zero removed all three managed backend instances (the separate `simple` test Pod was unaffected). If a frontend depended on this group, it would have had no managed backend instances during that interval. We need a better update mechanism.
+
+### Task 6 – Remove the ReplicaSet
+
+Run:
+
+```powershell
+kubectl delete rs hello
+```
+
+Run:
+
+```powershell
+kubectl get pods
+```
+
+Wait until only the original `simple` Pod remains. Deleting the ReplicaSet also removes its managed Pods. Keep `rs.yaml` for Lab 2. We will now use a controller that can manage application updates for us.
+
+Close the `rs.yaml` editor tab if it is still open. Keep the file itself for later exercises.
+
+### Task 7 – Create and update a Deployment
+
+We have discovered that a ReplicaSet maintains the requested number of Pods but does not automatically replace existing Pods when its template changes. Our application needs both replica management and controlled version changes. A **Deployment** manages ReplicaSets and supports rolling updates. Rather than removing every old Pod first, it can gradually replace old application instances with new ones.
+
+Generate a Deployment manifest using the command line:
+
+```powershell
+kubectl create deployment hello --image=qakf/sbe:v1 --replicas=3 --dry-run=client -o yaml > dep.yaml
+```
+
+Open `dep.yaml` from the root folder in Explorer. Notice `kind: Deployment` and the familiar `replicas`, `selector` and `template` fields. Before applying it, add `imagePullPolicy: Never` directly below the image line, using exactly the same indentation as `image`. The container section should resemble:
 
 ```yaml
-        image: qakf/sbe:v2
+      containers:
+      - image: qakf/sbe:v1
         imagePullPolicy: Never
+        name: sbe
+        resources: {}
 ```
- 
 
-11. Now try to apply the new version. 
+Keep the generated container name if it differs. This is only an excerpt: do not replace the entire file with it.
 
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl apply -f rs2.yaml 
+kubectl apply -f dep.yaml
 ```
 
-</p>
-</details>
-<br/>
-
-
-12. Looks like it worked. But if you list all your pods again, you’ll see that they haven’t been recreated. 
-
-13. Try finding the pods’ images by piping the output of `kubectl describe` to `Select-String` (this command is case sensitive): 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl describe pod | Select-String -CaseSensitive Image 
+kubectl rollout status deployment/hello --timeout=120s
 ```
 
-</p>
-</details>
-<br/>
+Expected response after startup:
 
-They’re all running v1 still. 
+```text
+deployment "hello" successfully rolled out
+```
 
-A ReplicaSet will only apply this configuration change when it creates a new pod. Try deleting a pod manually again and then retry finding the pods’ images (the Select-String command above). You’ll now have one v2 and two v1s. 
-
-14. Try scaling the ReplicaSet to zero and then back up to 3 again: 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl scale rs hello --replicas=0 
-
-kubectl scale rs hello --replicas=3 
+kubectl get pods,rs,deploy
 ```
 
-</p>
-</details>
-<br/>
+Look for the Deployment `hello`, one generated ReplicaSet, and three generated application Pods (plus `simple`). The Deployment should show `3/3` ready. The Deployment manages the ReplicaSet, which manages the Pods.
 
-You’ll now have 3 v2s if you redo the Select-String command. 
+#### Update the Deployment
 
-### Task 7 - Recreate the ReplicaSet
+Open `dep.yaml` again. Change the container image from `qakf/sbe:v1` to `qakf/sbe:v2`, and keep the pull policy unchanged.
 
-15. Delete the rs. 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl delete rs hello 
+kubectl apply -f dep.yaml
 ```
 
-</p>
-</details>
-<br/>
-
-So that’s fine and it might be desirable behaviour but we might want a controller that manages the rolling-out of new versions for us.
-
-### Task 7 - Create a Deployment
-
-16. Enter the `Deployment` controller. We’ll create a deployment using the handy command line shorthand again: 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl create deploy hello --image=qakf/sbe:v1 --replicas=3 --dry-run=client -o yaml > dep.yaml
+kubectl rollout status deployment/hello --timeout=120s
 ```
 
-</p>
-</details>
-<br/>
-
-17. Take a look at the manifest file. It looks an awful lot like the ReplicaSet yaml, except it has a `kind` of Deployment and there’s a strategy stanza as well. More about that later. Honest! 
-
-Before applying the manifest, add `imagePullPolicy: Never` alongside the container image in the Pod template. This ensures that Kubernetes uses the application image preloaded during Lab 0.
-
-Apply the manifest: 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
-kubectl apply -f dep.yaml 
+kubectl get pods,rs,deploy -o wide
 ```
 
-</p>
-</details>
-<br/>
+You should now see two ReplicaSets: one using v1 with zero replicas, and one using v2 with three replicas. The Deployment has performed the replacement automatically, unlike our earlier ReplicaSet exercise.
 
-18. And list your pods, replicasets and deployments: 
-
-<details><summary>show command</summary>
-<p>
+To see how a previous version can be reused, edit `dep.yaml` back to v1. Run:
 
 ```powershell
-kubectl get pod,rs,deploy 
+kubectl apply -f dep.yaml
 ```
-
-</p>
-</details>
-<br/>
-
-Example output: 
-```
-NAME                        READY   STATUS        RESTARTS   AGE 
-pod/hello-c45c5786d-2vftd   1/1     Running       0          10s 
-pod/hello-c45c5786d-rqbnk   1/1     Running       0          7s 
-pod/hello-c45c5786d-zb5pw   1/1     Running       0          6s 
-
-NAME                              DESIRED   CURRENT   READY   AGE 
-replicaset.apps/hello-c45c5786d   3         3         3       10s 
-
-NAME                    READY   UP-TO-DATE   AVAILABLE   AGE 
-deployment.apps/hello   3/3     3            3           10s 
-```
- 
-Now the replicaset has an autogenerated name and the pods have a double-autogenerated name! What’s happened is your deployment has created a replicaset and your replicaset is ensuring all the pods are present. 
-
-19. Now update the version of the deployment to v2. You can modify the dep.yaml itself, or a copy of it, and apply that, or if you’re feeling vim-venturous you could do a `kubectl edit deploy hello`. It’s entirely up to you but however you do it, once you’ve done it, list your pods, rs and deployments again. 
-
-<details><summary>show command</summary>
-<p>
 
 ```powershell
-kubectl edit deploy hello
+kubectl rollout status deployment/hello --timeout=120s
 ```
-
-</p>
-</details>
-<br/>
-
-<details><summary>show YAML</summary>
-<p>
-
-```yaml
-        image: qakf/sbe:v2
-        imagePullPolicy: Never
-```
-
-</p>
-</details>
-<br/>
-
-Example output: 
-```
-NAME                        READY   STATUS    RESTARTS   AGE 
-pod/hello-c486c55bf-k2nwz   1/1     Running   0          15s 
-pod/hello-c486c55bf-qwr42   1/1     Running   0          18s 
-pod/hello-c486c55bf-t44rx   1/1     Running   0          16s 
-
-NAME                              DESIRED   CURRENT   READY   AGE 
-replicaset.apps/hello-c45c5786d   0         0         0       15m 
-replicaset.apps/hello-c486c55bf   3         3         3       20s 
-
-NAME                    READY   UP-TO-DATE   AVAILABLE   AGE 
-deployment.apps/hello   3/3     3            3           15m 
-```
-
-We now have 2 rs. If you append `-o wide` onto the end of the get command, you’ll see that the `Deployment` is v2 and one of the `ReplicaSet`s is v1 (with a desired of 0) and the other is v2. Set the version of the deployment back to v1 and the two replicasets will be swapped again. The deployment doesn’t create a new replicaset for v1 because it knows it already has one. 
-
-## 1.2 - Services
-### Task 8 - expose the application
-
-20. Finally, let’s make this tremendous application accessible to the outside world. That’s going to require a different kind of controller, a Service. Let’s just `expose` the deployment with a `type` of `NodePort` so we can cURL it. 
-
-<details><summary>show command</summary>
-<p>
 
 ```powershell
-kubectl expose deploy hello --type=NodePort 
+kubectl get rs -o wide
 ```
 
-</p>
-</details>
-<br/>
-
-Example output: 
-```
-error: couldn't find port via --port flag or introspection 
-See 'kubectl expose -h' for help and examples 
-```
-
-21. The reason for this error message is that I was lazy and couldn’t be bothered to add a port stanza to the podspec. I know it’s listening on port 8080, but Kubernetes doesn’t. The real solution is to add a port stanza to the spec, which should be considered a best practice, but we’ll do it the easy way, by specifying port 8080 in the `kubectl expose` command: 
-
-<details><summary>show command</summary>
-<p>
+Observe that the previous ReplicaSet is reused. Finally, edit the file back to v2 and run the following commands individually:
 
 ```powershell
-kubectl expose deploy hello --type=NodePort --port=8080
+kubectl apply -f dep.yaml
+```
+
+```powershell
+kubectl rollout status deployment/hello --timeout=120s
+```
+
+**Checkpoint:** The Deployment must be successfully rolled out with three ready v2 Pods before moving on. If any rollout times out, ask your instructor.
+
+You have finished editing `dep.yaml`. Allow Auto Save to finish, then close its editor tab. Keep the file itself.
+
+## 1.2 – Services
+
+### Task 8 – Make the application accessible
+
+Our backend now has three version 2 instances. Imagine configuring our future frontend with the IP address of one of those Pods. What would happen to that address if the Pod were replaced? Pod IP addresses can change as Pods are replaced. A **Service** provides a stable way to access a group of Pods. A NodePort Service also makes the application available through a port on the Kubernetes nodes.
+
+Try the following command:
+
+```powershell
+kubectl expose deployment hello --type=NodePort
+```
+
+This is an intentional error exercise. You should see an error similar to:
+
+```text
+error: couldn't find port via --port flag or introspection
+```
+
+Kubernetes does not know which application port to use because our generated Deployment did not declare a container port. The application listens on 8080, so we can provide this information explicitly.
+
+Run:
+
+```powershell
+kubectl expose deployment hello --type=NodePort --port=8080
+```
+
+Your training environment has a predefined connection from Windows port 8080 to Kubernetes node port 30080. We need to select this node port for our Service. Run:
+
+```powershell
 kubectl patch service hello --type=merge -p '{"spec":{"ports":[{"port":8080,"targetPort":8080,"nodePort":30080}]}}'
 ```
 
-</p>
-</details>
-<br/>
+The patch changes the Service's port settings. You do not need to memorise its syntax.
 
-You haven’t created an "Expose" controller, you’ve created a Service, which provides access to pods running inside the cluster via a single name or IP address. You can expose a pod, or a rs, or a deployment, or other kinds of controllers. In this case, you’ve created a NodePort service, which has exposed our service at a high-numbered port on every node in the cluster.
-
-22. Let’s see if it has worked, by `get`ting the new service: 
-
-<details><summary>show command</summary>
-<p>
+Run:
 
 ```powershell
 kubectl get service hello
 ```
 
-</p>
-</details>
-<br/>
-
 Example output:
 
-```
+```text
 NAME    TYPE       CLUSTER-IP     EXTERNAL-IP   PORT(S)          AGE
-hello   NodePort   10.43.123.74   <none>        8080:30080/TCP   31s
+hello   NodePort   10.96.123.74   <none>        8080:30080/TCP   15s
 ```
 
-<br/>
+The ClusterIP may differ. The important values are `NodePort` and `8080:30080/TCP`.
 
-23. And test it by **cURL**ing the high-numbered NodePort at localhost:
-
-<details><summary>show command</summary>
-<p>
+Now send an HTTP request from Windows:
 
 ```powershell
 curl.exe http://127.0.0.1:8080
 ```
 
-</p>
-</details>
-<br/>
+Expected response:
 
-Example output:
-
-```powershell
-I am the backend service. I'm version 2.
+```text
+I am the backend service. I'm version 2!
 ```
 
-<br/>
+Unlike Task 1, this request originates outside Kubernetes. `127.0.0.1` means your own training desktop. The preconfigured port mapping forwards the request to the Service, which directs it to a matching application Pod.
 
-24. Open http://127.0.0.1:8080 in your browser. Docker maps host port 8080 to node port 30080.
+The browser test demonstrates temporary direct access to the backend. In our final application, users will access the frontend, and the frontend will use an internal backend Service instead.
 
-<details><summary>show command</summary>
-<p>
+Open the application in your browser:
 
 ```powershell
 Start-Process http://127.0.0.1:8080
 ```
 
-</p>
-</details>
-<br/>
+You should see the same application response in the browser. Return to VS Code when you are finished.
 
-25. Finally, delete the service and the deployment:
+**Checkpoint:** If the Service does not respond or returns the wrong application version, ask your instructor before cleaning up.
 
-<details><summary>show command</summary>
-<p>
+### Task 9 – Clean up
+
+Remove only the resources created in this lab. Keep the cluster and all system components running.
+
+Run each command separately:
 
 ```powershell
 kubectl delete service hello
-kubectl delete deploy hello
 ```
 
-</p>
-</details>
-<br/>
+```powershell
+kubectl delete deployment hello
+```
 
-26. That's it, you're done! Let your instructor know that you've finished the lab.
+```powershell
+kubectl delete pod simple
+```
+
+Verify the result:
+
+```powershell
+kubectl get pods,rs,deploy,svc
+```
+
+After deletion completes, you should see no lab Pods, ReplicaSets or Deployments, and only the built-in `kubernetes` Service in the default namespace. Do not delete this Service. Keep `pod.yaml`, `rs.yaml` and `dep.yaml` in the course root for reference and later exercises.
+
+## Lab complete
+
+You have used a Pod to run an application, a ReplicaSet to maintain replicas, a Deployment to manage version changes and a Service to access the application. These are distinct resources that work together.
+
+You have now demonstrated the building blocks that will support both tiers of our application: a Pod runs the application, a ReplicaSet maintains copies, a Deployment manages versions, and a Service provides a stable access point. We have tested the backend directly, but have not yet connected a frontend.
+
+In Lab 2 we will learn how to identify groups of Pods, control a backend update and run workloads in separate development and production environments.
+
+### Prepare for Lab 2
+
+Keep VS Code, your terminal and Kubernetes running.
+
+1. Click the **X** on any remaining YAML editor tabs to close them. Do not delete the files.
+2. If Explorer is hidden, click the **Explorer (files) icon** to restore it.
+3. Close this Lab 1 preview by clicking the **X** on its tab.
+4. Expand `labs02` in Explorer, right-click `lab2.md` and select **Open Preview**.
+5. Wait for your instructor before beginning Lab 2.
+
+---
+
+© QA Michael Coulling-Green

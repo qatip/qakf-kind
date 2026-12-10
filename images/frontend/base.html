@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}QAKF{% endblock %}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e2e8f0;color:#10243e;font:16px 'Segoe UI',Arial,sans-serif}
+header{background:#10243e;color:#fff;padding:18px max(24px,calc((100% - 1080px)/2));border-bottom:5px solid #2563eb}
+header small{color:#bfdbfe;letter-spacing:2px;font-weight:600}h1{font-size:30px;margin:5px 0}header p{margin:0;color:#fff}
+main{max-width:1120px;margin:14px auto;padding:0 20px}
+.tier{background:#fff;border:2px solid #1d4ed8;border-radius:10px;overflow:hidden;box-shadow:0 4px 12px #10243e20}
+.tierhead{padding:12px 22px;background:#1d4ed8;color:#fff;border-left:0}
+.backend{border-color:#047857;margin-top:22px}.backend .tierhead{background:#047857;border-left:0}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}h2{margin:3px 0;font-size:23px}.tierhead p{margin:0;color:#fff}
+.inside{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{background:#f8fafc;border:1px solid #94a3b8;padding:12px 16px;border-radius:7px;min-width:0}
+.panel-runtime,.panel-config{background:#dbeafe;border:2px solid #60a5fa}.panel-config h3{color:#153eaa}
+h3{margin:0 0 9px;font-size:17px;color:#153eaa}dl{margin:0}dt{font-size:12px;color:#334155;text-transform:uppercase;letter-spacing:.5px;font-weight:600}dd{margin:3px 0 9px;font:600 15px Consolas,monospace;overflow-wrap:anywhere}dd:last-child{margin-bottom:0}
+.chip{display:inline-block;border-radius:5px;padding:3px 7px;background:#10243e;color:#fff;font-size:13px;font-weight:600}.swatch{display:inline-block;width:18px;height:18px;border:2px solid #334155;border-radius:50%;vertical-align:middle;margin-right:8px;background:#e2e8f0}
+.tier > .notice{margin:0 14px 14px;border-radius:4px}.notice{font-size:12px;color:#78350f;background:#fef3c7;border-left:4px solid #b45309;padding:7px 10px;margin:8px 0 0}
+.connector{text-align:center;padding:6px;color:#10243e;font-size:13px;font-weight:700}.arrow{font-size:25px;line-height:1;color:#1d4ed8}
+.status{display:inline-block;padding:5px 12px;border-radius:5px;font-size:13px;font-weight:700}.ok{background:#166534;color:#fff}.bad{background:#b91c1c;color:#fff}
+.response{padding:12px 22px;background:#dcfce7;border-top:2px solid #4ade80}.response pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#166534;color:#fff;border-radius:6px;padding:12px;font:15px Consolas,monospace;margin:8px 0 0}
+footer{text-align:center;color:#334155;padding:12px;font-size:13px}@media(max-width:650px){.inside{grid-template-columns:1fr}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header><small>QAKF | KUBERNETES FUNDAMENTALS</small><h1>Two-tier application</h1><p>Simple Frontend (SFE) &middot; Simple Backend (SBE)</p></header>
+{% block content %}{% endblock %}
+<footer>&copy; QA Ltd 2026 | Kubernetes Fundamentals Training Environment</footer>
+</body>
+</html>

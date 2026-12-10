@@ -136,7 +136,7 @@ spec:
       restartPolicy: Never
       containers:
       - name: example
-        image: python:3.13
+        image: python:3.13-alpine
         command:
         - python3
         - -c
@@ -217,7 +217,7 @@ spec:
       restartPolicy: Never
       containers:
       - name: example
-        image: python:3.13
+        image: python:3.13-alpine
         command:
         - python3
         - -c
@@ -281,7 +281,7 @@ spec:
       restartPolicy: Never
       containers:
       - name: example
-        image: python:3.13
+        image: python:3.13-alpine
         command:
         - python3
         - -c
@@ -353,7 +353,7 @@ spec:
           restartPolicy: Never
           containers:
           - name: example
-            image: python:3.13
+            image: python:3.13-alpine
             command:
             - python3
             - -c

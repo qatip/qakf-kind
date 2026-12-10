@@ -26,12 +26,12 @@ Invoke-Native kubectl @('config','use-context','kind-qakf')
 Assert-Qakf
 Invoke-Native kubectl @('--context','kind-qakf','wait','--for=condition=Ready','nodes','--all','--timeout=180s')
 # Restore the course-owned archive; never pull the original QA applications.
-$archive = Join-Path $PSScriptRoot '../images/qakf-applications-v1.tar'
+$archive = Join-Path $PSScriptRoot '../images/qakf-applications-v2.tar'
 $checksums = Join-Path $PSScriptRoot '../images/SHA256SUMS.txt'
 if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) { throw "Missing application archive: $archive" }
 if (-not (Test-Path -LiteralPath $checksums -PathType Leaf)) { throw "Missing checksum file: $checksums" }
-$entries = @(Get-Content -LiteralPath $checksums | Where-Object { $_ -match '^([a-fA-F0-9]{64})\s+qakf-applications-v1\.tar\s*$' })
-if ($entries.Count -ne 1) { throw 'Expected exactly one SHA256 entry for qakf-applications-v1.tar.' }
+$entries = @(Get-Content -LiteralPath $checksums | Where-Object { $_ -match '^([a-fA-F0-9]{64})\s+qakf-applications-v2\.tar\s*$' })
+if ($entries.Count -ne 1) { throw 'Expected exactly one SHA256 entry for qakf-applications-v2.tar.' }
 $expected = ($entries[0] -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Application archive checksum mismatch.' }

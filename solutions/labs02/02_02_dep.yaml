@@ -2,21 +2,20 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   labels:
-    app: lab02second
-  name: lab02second
+    app: lab02
+  name: lab02
 spec:
   replicas: 3
   selector:
     matchLabels:
-      app: lab02second
-  strategy: {}
+      app: lab02
   template:
     metadata:
       labels:
-        app: lab02second
+        app: lab02
         owner: glorfindel
     spec:
       containers:
-      - image: nginx:1.28
-        name: nginx
-status: {}
+      - image: httpd:2.4
+        imagePullPolicy: Never
+        name: httpd

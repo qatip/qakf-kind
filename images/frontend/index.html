@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}QAKF | Two-tier application{% endblock %}
+{% block content %}
+<main>
+  <section class="tier">
+    <div class="tierhead">
+      <div class="eyebrow">Tier 1 · SFE</div>
+      <h2>Simple Frontend</h2>
+      <p>You are connected to this application instance.</p>
+    </div>
+    <div class="inside">
+      <div class="panel panel-runtime">
+        <h3>Where am I running?</h3>
+        <dl><dt>Namespace</dt><dd>{{ namespace }}</dd><dt>Pod</dt><dd>{{ podname }}</dd><dt>Node</dt><dd>{{ nodename }}</dd></dl>
+      </div>
+      <div class="panel panel-config">
+        <h3>Application configuration</h3>
+        <dl><dt>Favourite colour · ConfigMap / environment</dt><dd><span class="swatch" id="colour-swatch" data-colour="{{ colour }}"></span>{{ colour }}</dd><dt>Mounted secret · /data/password</dt><dd>{{ password }}</dd></dl>
+      </div>
+    </div>
+    <p class="notice">Training demonstration only. Production applications must not display secret values.</p>
+  </section>
+  <section class="tier backend">
+    <div class="tierhead"><div class="eyebrow">Tier 2 · SBE</div><h2>Simple Backend</h2><p>Application response received by the frontend.</p></div>
+    <div class="response">
+      {% if backend_response == "no backing service found" %}<span class="status bad">Disconnected</span>{% else %}<span class="status ok">Connected</span>{% endif %}
+      <pre>{{ backend_response }}</pre>
+    </div>
+  </section>
+</main>
+<script>
+const swatch = document.getElementById('colour-swatch');
+const colour = swatch.dataset.colour.trim();
+if (colour && CSS.supports('color', colour) && !/^(inherit|initial|unset|revert|currentcolor)$/i.test(colour)) {
+  swatch.style.backgroundColor = colour;
+}
+</script>
+{% endblock %}
