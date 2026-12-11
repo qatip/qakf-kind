@@ -130,14 +130,16 @@ Before moving on, check that:
 
 If anything is not as expected, ask your instructor for help before continuing. You do not need to install software or configure the training infrastructure.
 
-## Open Lab 1
+## Open Lab 1 Instructions
 
 Leave VS Code and your PowerShell terminal open.
 
-1. Close the Lab 0 preview by clicking the **X** on its editor tab.
-2. In Explorer on the left of VS Code, click the `labs01` folder to expand it. If Explorer is hidden, click the Explorer (files) icon on the far left to restore it.
-3. Right-click `lab1.md` and select **Open Preview**.
-4. Leave the Lab 1 preview open and wait for your instructor to tell you when to begin.
+1. In Explorer on the left of VS Code, click the `labs01` folder to expand it. If Explorer is hidden, click the Explorer (files) icon on the far left to restore it.
+
+The next command will close this document and open a new one in its place. Leave this new document open and wait for your instructor to tell you when to begin.
+
+2. Right-click `lab1.md` and select **Open Preview**.
+
 
 ---
 

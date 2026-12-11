@@ -289,8 +289,11 @@ Our frontend will eventually depend on the backend being available. One backend 
 
 #### Create a new file in VS Code
 
-1. If Explorer is hidden, click the **Explorer (files) icon** to show it. In Explorer, right-click the top-level course folder (`QAKF-KIND`), not the `labs01` folder.
-2. Select **New File**.
+1. If Explorer is hidden, click the **Explorer (files) icon** to show it. 
+2. In Explorer, hover over the folder name `qakf-kind`. Four options should appear, select the first `New file...` to create a new file in the top-level course folder (`QAKF-KIND`), not the `labs01` folder.
+
+Read the next instruction fully before actioning.
+
 3. Type `rs.yaml` and press Enter. An empty file opens in the editor. If it opens in the same pane as the lab preview, close its tab, then right-click `rs.yaml` in Explorer and select **Open to the Side**.
 4. Return to the lab preview and use the Copy button on the YAML box below. Click inside the empty `rs.yaml` editor and right-click and select **Paste**.
 
@@ -330,6 +333,7 @@ Return to the terminal and run:
 ```powershell
 kubectl create -f rs.yaml
 ```
+Note: This is not `creating` the file rs.yaml, this exists already. This command is telling kubernetes to create resources based on what is in the file.
 
 Expected response:
 
@@ -401,7 +405,7 @@ You may see a Pod terminating and a new one starting, or the replacement may alr
 
 Suppose our developers release version 2 of the backend. We want to update the running application without manually replacing every instance. Let's see whether changing the ReplicaSet template is enough. Before applying the change, predict whether the three existing Pods will be replaced.
 
-Open `rs.yaml` from Explorer. Find the line `image: qakf/sbe:v1` and change only `v1` to `v2`. Leave the indentation and `imagePullPolicy: Never` unchanged.
+If not still open, re-open `rs.yaml` from Explorer. Find the line `image: qakf/sbe:v1` and change only `v1` to `v2`. Leave the indentation and `imagePullPolicy: Never` unchanged.
 
 Run:
 
@@ -483,7 +487,7 @@ Generate a Deployment manifest using the command line:
 kubectl create deployment hello --image=qakf/sbe:v1 --replicas=3 --dry-run=client -o yaml > dep.yaml
 ```
 
-Open `dep.yaml` from the root folder in Explorer. Notice `kind: Deployment` and the familiar `replicas`, `selector` and `template` fields. Before applying it, add `imagePullPolicy: Never` directly below the image line, using exactly the same indentation as `image`. The container section should resemble:
+Open `dep.yaml` (to the side remember!) from the root folder in Explorer. Notice `kind: Deployment` and the familiar `replicas`, `selector` and `template` fields. Before applying it, add `imagePullPolicy: Never` directly below the image line, using exactly the same indentation as `image`. The container section should resemble:
 
 ```yaml
       containers:
@@ -523,7 +527,7 @@ Look for the Deployment `hello`, one generated ReplicaSet, and three generated a
 
 #### Update the Deployment
 
-Open `dep.yaml` again. Change the container image from `qakf/sbe:v1` to `qakf/sbe:v2`, and keep the pull policy unchanged.
+Update `dep.yaml`, changing the container image from `qakf/sbe:v1` to `qakf/sbe:v2`, and keep the pull policy unchanged.
 
 Run:
 
@@ -568,6 +572,10 @@ kubectl apply -f dep.yaml
 ```powershell
 kubectl rollout status deployment/hello --timeout=120s
 ```
+```powershell
+kubectl get rs -o wide
+```
+
 
 **Checkpoint:** The Deployment must be successfully rolled out with three ready v2 Pods before moving on. If any rollout times out, ask your instructor.
 

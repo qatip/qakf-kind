@@ -29,7 +29,7 @@ A **label** is a key and value attached to a Kubernetes resource, such as `app=h
 
 You will change the label of a running Pod and observe how the ReplicaSet responds.
 
-In Explorer, locate `rs.yaml` in the course root. You created this file in Lab 1. Open it to the side and replace its contents with the following YAML (paste into the file editor, not the terminal):
+In Explorer, locate `rs.yaml` in the course root. You created this file in Lab 1. Open it to the side and update its contents to match that shown below (its should just be a version change from v2 back to v1):
 
 ```yaml
 apiVersion: apps/v1
@@ -54,7 +54,7 @@ spec:
         imagePullPolicy: Never
 ```
 
-If the file is missing, create `rs.yaml` in the course root using Explorer's New File option, as in Lab 1.
+If the file is missing, create `rs.yaml` in the course root using Explorer's New File option, as in Lab 1, and then copy/paste the above content into it.
 
 Notice that the selector and the Pod template both contain `app: hello`. The ReplicaSet will create three Pods with this label.
 
@@ -131,7 +131,11 @@ Generate a Deployment manifest without creating the Deployment yet:
 kubectl create deployment lab02 --image=httpd:2.4 --replicas=3 --dry-run=client -o yaml > lab2dep.yaml
 ```
 
-Close `rs.yaml` and open `lab2dep.yaml` from the course root in your file editor pane. Add the `owner` label to the Pod template's labels (`spec.template.metadata.labels`), not to the Deployment metadata or selector. Use the value `glorfindel` for this exercise, or choose your own short name without spaces and use it consistently throughout this task.
+Close `rs.yaml` and open `lab2dep.yaml` from the course root in your file editor pane. 
+
+Add the `owner` label to the Pod template's labels. 
+
+Use the value `glorfindel` for this exercise, or choose your own short name without spaces and use it consistently throughout this task.
 
 Also add `imagePullPolicy: Never` next to the container image. The relevant manifest should look like this (additional generated fields can remain):
 
@@ -229,7 +233,9 @@ kubectl delete deployment lab02 lab02second
 kubectl get pods
 ```
 
-Wait until the Pods are removed before continuing. Keep both YAML files.
+Wait until the Pods are removed before continuing. 
+
+Close both YAML files.
 
 ## 2.2 – Updating and rolling back Deployments
 
@@ -375,7 +381,7 @@ Generate the frontend Deployment manifest:
 kubectl create deployment lab2frontend --image=qakf/sfe:v1 --dry-run=client -o yaml > lab2frontend.yaml
 ```
 
-Open `lab2frontend.yaml`. Add `imagePullPolicy: Never` and the `env` section shown below to the container definition. The `env` section must be at the same indentation as `image` and `name`.
+Close `lab2backend.yaml` and open `lab2frontend.yaml`. Add `imagePullPolicy: Never` and the `env` section shown below to the container definition. The `env` section must be at the same indentation as `image` and `name`.
 
 ```yaml
 apiVersion: apps/v1
@@ -499,13 +505,28 @@ kubectl delete namespace test
 
 **Stretch 2 – Display Pod and node names**
 
-The frontend also accepts environment variables named `POD_NAME` and `NODE_NAME`. Use the same `valueFrom` and `fieldRef` pattern to populate them with the Pod name (`metadata.name`) and the node name (`spec.nodeName`). Add both variables to the existing `env` list in `lab2frontend.yaml`.
+The frontend also accepts environment variables named `POD_NAME` and `NODE_NAME`. 
 
-Apply your changes to development and production using the commands from Task 4. Wait for each Deployment's rollout to finish. If an existing port-forward session ends when its Pod is replaced, restart it using the corresponding command from Task 5. Refresh your browser pages and check the displayed values.
+Use the same `valueFrom` and `fieldRef` pattern to populate them with the Pod name (`metadata.name`) and the node name (`spec.nodeName`). 
+
+Add both variables to the existing `env` list in `lab2frontend.yaml`.
+
+Apply your changes to development and production using the commands from Task 4. Wait for each Deployment's rollout to finish. 
+
+An existing port-forward session will end when its Pod is replaced.
+
+In each port-forward terminal simply use your up-arrow to recall the previous command and press Enter.
+
+Refresh your browser pages and check the displayed values. 
+
 
 ### Task 6 – Clean up
 
-Return to VS Code. Select each port-forward terminal in turn, click inside it and press **Ctrl+C** to stop forwarding. Close the extra terminals using the trash can icon for each selected terminal, taking care not to close your original lab terminal.
+Return to VS Code. 
+
+Select each port-forward terminal in turn, click inside it and press **Ctrl+C** to stop forwarding. 
+
+Close these terminals using the trash can icon for each selected terminal, taking care not to close your original lab terminal.
 
 Select your original PowerShell terminal. Delete only the application resources created during this lab:
 
@@ -552,6 +573,8 @@ kubectl get namespaces
 ```
 
 Confirm that both namespaces are still Active.
+
+Close any open yaml files.
 
 ## Lab complete
 
