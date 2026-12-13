@@ -1,6 +1,11 @@
-# QAKF - Full training VM container reset
+﻿# QAKF - Full training VM container reset
 [CmdletBinding()]
-param([switch]$Recreate, [switch]$Force)
+param(
+    [switch]$Recreate,
+    [switch]$Force,
+    [switch]$CompactDisk,
+    [string]$DockerVhdxPath = "$env:LOCALAPPDATA\Docker\wsl\disk\docker_data.vhdx"
+)
 $ErrorActionPreference = 'Stop'
 
 function Invoke-Checked {
@@ -11,6 +16,60 @@ function Invoke-Checked {
 function Invoke-Docker {
     param([string[]]$Arguments)
     Invoke-Checked -Exe docker -Arguments (@('--context','desktop-linux') + $Arguments)
+}
+
+# Validate compaction prerequisites before deleting anything.
+if ($CompactDisk) {
+    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Run PowerShell 7 as Administrator when using -CompactDisk.'
+    }
+    if ($Recreate) { throw 'Use -CompactDisk separately from -Recreate. Restart Docker before redeploying.' }
+    if (-not (Test-Path -LiteralPath $DockerVhdxPath -PathType Leaf)) {
+        throw "Docker data disk not found: $DockerVhdxPath. Verify Docker Desktop disk image location."
+    }
+    $DockerVhdxPath = (Get-Item -LiteralPath $DockerVhdxPath).FullName
+    if ([IO.Path]::GetFileName($DockerVhdxPath) -ne 'docker_data.vhdx' -or $DockerVhdxPath -match '["\r\n]') {
+        throw 'Specify the verified Docker Desktop docker_data.vhdx file only.'
+    }
+    if ($DockerVhdxPath -match '[^\x20-\x7E]') {
+        throw 'DiskPart script requires an ASCII disk path. Compact this disk interactively instead.'
+    }
+    Get-Command wsl.exe, diskpart.exe -ErrorAction Stop | Out-Null
+    Write-Warning 'Compaction stops Docker Desktop and ALL WSL distributions. Save work in WSL first.'
+    Write-Host "Disk selected for compaction: $DockerVhdxPath"
+}
+
+function Compress-DockerDataDisk {
+    $before = (Get-Item -LiteralPath $DockerVhdxPath).Length
+    Write-Host 'Stopping Docker Desktop and WSL...' -ForegroundColor Cyan
+    Invoke-Checked -Exe docker -Arguments @('desktop','stop')
+    Invoke-Checked -Exe wsl.exe -Arguments @('--shutdown')
+    # Ensure the data disk is no longer held open before invoking DiskPart.
+    $unlocked = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        try {
+            $handle = [IO.File]::Open($DockerVhdxPath, 'Open', 'ReadWrite', 'None')
+            $handle.Dispose()
+            $unlocked = $true
+            break
+        } catch [IO.IOException] { Start-Sleep -Seconds 1 }
+    }
+    if (-not $unlocked) { throw 'Docker data disk is still locked. Compaction aborted.' }
+    $temp = [IO.Path]::GetTempFileName()
+    try {
+        # Compact a detached dynamic VHDX; no need to attach or mount it.
+        @("select vdisk file=`"$DockerVhdxPath`"", 'compact vdisk', 'exit') |
+            Set-Content -LiteralPath $temp -Encoding Ascii
+        Invoke-Checked -Exe diskpart.exe -Arguments @('/s', $temp)
+    } finally {
+        Remove-Item -LiteralPath $temp -Force
+    }
+    $after = (Get-Item -LiteralPath $DockerVhdxPath).Length
+    Write-Host ('Before:    {0:N2} GiB' -f ($before / 1GB))
+    Write-Host ('After:     {0:N2} GiB' -f ($after / 1GB))
+    Write-Host ('Reduction: {0:N2} GiB' -f (($before - $after) / 1GB))
+    Write-Host 'Docker Desktop remains stopped. Start it before redeployment.' -ForegroundColor Cyan
 }
 
 foreach ($command in @('docker','kind','kubectl','helm')) {
@@ -127,6 +186,7 @@ try {
         try { $listener.Start() } catch { throw "Port $port is still unavailable. Check the owning Windows process." } finally { $listener.Stop() }
     }
     Invoke-Docker -Arguments @('system','df')
+    if ($CompactDisk) { Compress-DockerDataDisk }
     Write-Host 'FULL QAKF RESET COMPLETE' -ForegroundColor Green
     if ($Recreate) {
         & "$PSScriptRoot/Initialize-QAKF.ps1"
